@@ -1,5 +1,5 @@
 ﻿from datetime import datetime, timezone, timedelta
-from flask import Flask, jsonify, request
+from flask import Flask, jsonify, request, send_from_directory
 from flask_cors import CORS
 import sqlite3
 import os
@@ -8,24 +8,22 @@ app = Flask(__name__)
 CORS(app)
 DATABASE = 'database.db'
 
+# 静态文件服务 - 添加这些路由！
+@app.route('/')
+def serve_index():
+    return send_from_directory('.', '登录.html')
+
+@app.route('/<path:filename>')
+def serve_static(filename):
+    if filename.endswith('.html') or filename.endswith('.png'):
+        return send_from_directory('.', filename)
+    return '文件未找到', 404
+
 def get_db_connection():
     """获取数据库连接"""
-    DATABASE_URL = os.environ.get('DATABASE_URL', 'database.db')
-    
-    if DATABASE_URL.startswith('postgres://'):
-        DATABASE_URL = DATABASE_URL.replace('postgres://', 'postgresql://', 1)
-    
-    if DATABASE_URL.startswith('postgresql://'):
-        # Railway PostgreSQL
-        import psycopg2
-        from psycopg2.extras import RealDictCursor
-        conn = psycopg2.connect(DATABASE_URL, cursor_factory=RealDictCursor)
-        return conn
-    else:
-        # 本地 SQLite
-        conn = sqlite3.connect(DATABASE)
-        conn.row_factory = sqlite3.Row
-        return conn
+    conn = sqlite3.connect(DATABASE)
+    conn.row_factory = sqlite3.Row
+    return conn
 
 def init_db():
     """初始化数据库和表"""
@@ -305,15 +303,15 @@ if __name__ == '__main__':
     init_db()
     
     # 配置端口
-    port = int(os.environ.get('PORT', 5000))  # Railway 提供 PORT
+    port = int(os.environ.get('PORT', 50000))
     
-    print(f"🚀 服务器启动在: http://localhost:{port}")
+    print(f"🚀 服务器启动在: http://0.0.0.0:{port}")
     print("🔗 可用接口:")
-    print(f"   POST http://localhost:{port}/app/register  - 用户注册")
-    print(f"   GET  http://localhost:{port}/app/users     - 获取用户列表")
-    print(f"   GET  http://localhost:{port}/app/health    - 健康检查")
-    print(f"   POST http://localhost:{port}/app/posts     - 发布帖子")
-    print(f"   GET  http://localhost:{port}/app/posts     - 查询帖子")
+    print(f"   POST /app/register  - 用户注册")
+    print(f"   GET  /app/users     - 获取用户列表")
+    print(f"   GET  /app/health    - 健康检查")
+    print(f"   POST /app/posts     - 发布帖子")
+    print(f"   GET  /app/posts     - 查询帖子")
     
     # 启动Flask应用
-    app.run(debug=True, port=port, host='0.0.0.0')
+    app.run(debug=False, port=port, host='0.0.0.0')

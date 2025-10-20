@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="zh-cn" xmlns="http://www.w3.org/1999/xhtml">
 <head>
     <meta charset="utf-8" />
@@ -344,7 +344,7 @@
                 message.innerHTML = '✅ 登录管理员账户成功！正在跳转到用户信息...';
                 message.className = 'message-success';
                 // 跳转
-                setTimeout(() => { location.href = "http://localhost:57140/app/users"; }, 3000);
+                setTimeout(() => { location.href = `${API_BASE_URL}/app/users`; }, 3000);
             }
             else {
                 message.innerHTML = '❌ 您不是管理员账户，不能查看用户信息';
