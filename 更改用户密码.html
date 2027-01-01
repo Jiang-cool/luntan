@@ -393,10 +393,17 @@
                 message.className = 'message-info';
 
                 // 发送数据到Python后端接口
+                const adminKey = sessionStorage.getItem('adminApiKey');
+                if (!adminKey) {
+                    message.textContent = '请先返回管理员首页填写并保存管理员密钥。';
+                    message.className = 'message-error';
+                    return;
+                }
                 const response = await fetch(`${API_BASE_URL}/app/users/password/${id}`, {
                     method: 'PUT',
                     headers: {
                         'Content-Type': 'application/json',
+                        'X-Admin-Key': adminKey
                     },
                     body: JSON.stringify(Data)
                 });
