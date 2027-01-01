@@ -254,6 +254,17 @@
                 <p>以下是控制向导，请选择您要管理的模块</p>
             </div>
 
+            <section id="admin-key-panel" style="background:#f0f7ff;border:1px solid #b8d8ff;border-radius:12px;padding:20px;margin:24px 0;">
+                <h3 style="margin:0 0 8px;color:#174a7e;">管理员密钥设置</h3>
+                <p style="margin:0 0 12px;color:#456;">请填写部署平台中设置的 ADMIN_API_KEY。密钥仅保存在当前浏览器标签页，关闭标签页后自动清除。</p>
+                <div style="display:flex;gap:10px;flex-wrap:wrap;">
+                    <input id="adminApiKey" type="password" autocomplete="off" placeholder="请在此填写管理员密钥" style="flex:1;min-width:220px;padding:12px;border:1px solid #9bbce0;border-radius:8px;">
+                    <button type="button" onclick="saveAdminKey()" style="padding:12px 18px;border:0;border-radius:8px;background:#1E90FF;color:#fff;cursor:pointer;">保存密钥</button>
+                    <button type="button" onclick="clearAdminKey()" style="padding:12px 18px;border:0;border-radius:8px;background:#667788;color:#fff;cursor:pointer;">清除密钥</button>
+                </div>
+                <p id="adminKeyStatus" role="status" style="margin:10px 0 0;color:#456;">尚未设置本次会话的管理员密钥。</p>
+            </section>
+
             <div class="control-panel">
                 <div class="control-card user-control">
                     <div class="icon">👥</div>
@@ -275,5 +286,29 @@
             </div>
         </div>
     </div>
+<script>
+        function saveAdminKey() {
+            const field = document.getElementById('adminApiKey');
+            const key = field.value.trim();
+            const status = document.getElementById('adminKeyStatus');
+            if (!key) {
+                status.textContent = '请输入管理员密钥后再保存。';
+                return;
+            }
+            sessionStorage.setItem('adminApiKey', key);
+            field.value = '';
+            status.textContent = '密钥已保存在当前标签页会话中。';
+        }
+        function clearAdminKey() {
+            sessionStorage.removeItem('adminApiKey');
+            document.getElementById('adminApiKey').value = '';
+            document.getElementById('adminKeyStatus').textContent = '已清除本次会话的管理员密钥。';
+        }
+        document.addEventListener('DOMContentLoaded', function () {
+            if (sessionStorage.getItem('adminApiKey')) {
+                document.getElementById('adminKeyStatus').textContent = '当前标签页已设置管理员密钥。';
+            }
+        });
+    </script>
 </body>
 </html>
