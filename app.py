@@ -2,12 +2,28 @@
 from flask import Flask, jsonify, request, send_from_directory
 from flask_cors import CORS
 from werkzeug.security import generate_password_hash, check_password_hash
+from functools import wraps
+import hmac
 import sqlite3
 import os
 
 app = Flask(__name__)
 CORS(app)
 DATABASE = 'database.db'
+ADMIN_API_KEY = os.environ.get('ADMIN_API_KEY', '')
+
+
+def admin_required(view):
+    """Protect account-management endpoints with a server-side admin key."""
+    @wraps(view)
+    def wrapped(*args, **kwargs):
+        if not ADMIN_API_KEY:
+            return jsonify({'success': False, 'message': '管理员密钥尚未在服务器配置'}), 503
+        supplied_key = request.headers.get('X-Admin-Key', '')
+        if not supplied_key or not hmac.compare_digest(supplied_key, ADMIN_API_KEY):
+            return jsonify({'success': False, 'message': '无权执行此操作'}), 401
+        return view(*args, **kwargs)
+    return wrapped
 
 def get_db_connection():
     """获取 SQLite 数据库连接"""
@@ -94,13 +110,14 @@ def serve_static(filename):
 def register():
     try:
         data = request.get_json()
-        print(f'📨 收到注册请求: {data}')
         
         if not data or 'name' not in data or 'password' not in data:
             return jsonify({'success': False, 'message': '用户名和密码不能为空'}), 400
         
-        name = data['name']
+        name = str(data['name']).strip()
         password = data['password']
+        if not name or not isinstance(password, str) or len(password) < 8:
+            return jsonify({'success': False, 'message': '用户名不能为空，密码至少需要8位'}), 400
         
         conn = get_db_connection()
         cursor = conn.cursor()
@@ -136,7 +153,7 @@ def register():
 @app.route('/app/verify-password', methods=['POST'])
 def verify_password():
     try:
-        data = request.get_json()
+        data = request.get_json(silent=True) or {}
         password = data.get('password')
         user_id = data.get('id')
         if not password or not user_id:
@@ -157,8 +174,8 @@ def verify_password():
         else:
             return jsonify({'success': False, 'message': '密码不相同'}), 401
     except Exception as e:
-        return jsonify({'success': False, 'message': '密码验证失败', 'error': str(e)}), 500
-        print(f'❌ 密码验证失败: {e}')
+        app.logger.exception('密码验证失败')
+        return jsonify({'success': False, 'message': '密码验证失败'}), 500
 
 # 获取所有用户接口
 @app.route('/app/users', methods=['GET'])
@@ -167,16 +184,9 @@ def get_users():
         conn = get_db_connection()
         cursor = conn.cursor()
         
-        cursor.execute('SELECT * FROM users ORDER BY id')
+        cursor.execute('SELECT id, name FROM users ORDER BY id')
         users = cursor.fetchall()
-        
-        users_list = []
-        for user in users:
-            users_list.append({
-                'id': user['id'],
-                'name': user['name'],
-                'password': user['password']
-            })
+        users_list = [{'id': user['id'], 'name': user['name']} for user in users]
         
         conn.close()
         return jsonify({'success': True, 'data': users_list})
@@ -361,6 +371,7 @@ def get_post(post_id):
 
 # 删除用户接口
 @app.route('/app/users/<int:user_id>', methods=['DELETE'])
+@admin_required
 def delete_user(user_id):
     # 删除数据库中的用户数据并将其帖子一起删除
     try:
@@ -383,6 +394,7 @@ def delete_user(user_id):
 
 # 更改用户名接口
 @app.route('/app/users/name/<int:user_id>', methods=['PUT'])
+@admin_required
 def update_username(user_id):
     try:
         data = request.get_json()
@@ -414,19 +426,21 @@ def update_username(user_id):
 
 # 更改用户密码接口
 @app.route('/app/users/password/<int:user_id>', methods=['PUT'])
+@admin_required
 def update_password(user_id):
     try:
-        data = request.get_json()
+        data = request.get_json(silent=True) or {}
         new_password = data.get('password')
         
-        if not new_password:
-            return jsonify({'success': False, 'message': '新密码不能为空'}), 400
+        if not isinstance(new_password, str) or len(new_password) < 8:
+            return jsonify({'success': False, 'message': '新密码至少需要8位'}), 400
         
         conn = get_db_connection()
         cursor = conn.cursor()
         
-        # 更新密码
-        cursor.execute('UPDATE users SET password = ? WHERE id = ?', (new_password, user_id))
+        # 始终只保存密码哈希，不保存明文密码
+        password_hash = generate_password_hash(new_password)
+        cursor.execute('UPDATE users SET password = ? WHERE id = ?', (password_hash, user_id))
         conn.commit()
         conn.close()
         
