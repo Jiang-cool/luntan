@@ -381,8 +381,15 @@
             message.className = 'message-info';
 
             try {
+                const adminKey = sessionStorage.getItem('adminApiKey');
+                if (!adminKey) {
+                    message.textContent = '请先返回管理员首页填写并保存管理员密钥。';
+                    message.className = 'message-error';
+                    return;
+                }
                 const response = await fetch(`${API_BASE_URL}/app/users/${id}`, {
-                    method: 'DELETE'
+                    method: 'DELETE',
+                    headers: { 'X-Admin-Key': adminKey }
                 });
 
                 // 解析响应结果
