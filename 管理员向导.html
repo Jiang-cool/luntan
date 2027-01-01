@@ -1,0 +1,279 @@
+﻿<!DOCTYPE html>
+<html lang="zh-cn" xmlns="http://www.w3.org/1999/xhtml">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
+<link rel="manifest" href="/site.webmanifest">
+    <title>管理员向导 - 我的论坛</title>
+    <style>
+        /* 全局样式 */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', 'Microsoft YaHei', sans-serif;
+        }
+
+        body {
+            background: linear-gradient(135deg, #87CEEB 0%, #1E90FF 100%);
+            color: #333;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        /* 容器样式 */
+        .container {
+            width: 90%;
+            max-width: 800px;
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 20px;
+            box-shadow: 0 15px 30px rgba(0, 0, 0, 0.15);
+            overflow: hidden;
+        }
+
+        /* 头部样式 */
+        .header {
+            background: linear-gradient(135deg, #1E90FF 0%, #4169E1 100%);
+            color: white;
+            padding: 40px;
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+        }
+
+            .header::before {
+                content: "";
+                position: absolute;
+                top: 0;
+                left: 0;
+                right: 0;
+                bottom: 0;
+                background: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100" opacity="0.1"><path fill="white" d="M20,20 L80,20 L80,80 L20,80 Z"/></svg>');
+            }
+
+            .header h1 {
+                font-size: 32px;
+                margin-bottom: 10px;
+                text-shadow: 1px 1px 3px rgba(0, 0, 0, 0.3);
+                position: relative;
+            }
+
+            .header .subtitle {
+                font-size: 16px;
+                opacity: 0.9;
+                position: relative;
+            }
+
+        /* 主要内容区域 */
+        .main-content {
+            padding: 40px;
+        }
+
+        /* 欢迎信息 */
+        .welcome-section {
+            text-align: center;
+            margin-bottom: 40px;
+        }
+
+            .welcome-section h2 {
+                font-size: 24px;
+                color: #1E90FF;
+                margin-bottom: 15px;
+            }
+
+            .welcome-section p {
+                font-size: 16px;
+                color: #666;
+                line-height: 1.6;
+            }
+
+        /* 控制面板 */
+        .control-panel {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 25px;
+            margin-bottom: 30px;
+        }
+
+        .control-card {
+            background: white;
+            border-radius: 15px;
+            padding: 30px;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.08);
+            border: 1px solid #e9ecef;
+            transition: all 0.3s ease;
+            text-align: center;
+        }
+
+            .control-card:hover {
+                transform: translateY(-5px);
+                box-shadow: 0 10px 25px rgba(0, 0, 0, 0.15);
+            }
+
+            .control-card .icon {
+                font-size: 48px;
+                margin-bottom: 20px;
+            }
+
+            .control-card h3 {
+                font-size: 20px;
+                color: #2c3e50;
+                margin-bottom: 15px;
+            }
+
+            .control-card p {
+                font-size: 14px;
+                color: #6c757d;
+                line-height: 1.5;
+                margin-bottom: 20px;
+            }
+
+            .control-card .btn {
+                display: inline-block;
+                background: #1E90FF;
+                color: white;
+                text-decoration: none;
+                padding: 12px 25px;
+                border-radius: 8px;
+                font-weight: 600;
+                transition: all 0.3s;
+                border: none;
+                cursor: pointer;
+                font-size: 14px;
+            }
+
+                .control-card .btn:hover {
+                    background: #0066CC;
+                    transform: translateY(-2px);
+                    box-shadow: 0 5px 15px rgba(30, 144, 255, 0.3);
+                }
+
+        /* 用户控制卡片特殊样式 */
+        .user-control .icon {
+            color: #ff4757;
+        }
+
+        .user-control .btn {
+            background: #ff4757;
+        }
+
+            .user-control .btn:hover {
+                background: #ff3742;
+            }
+
+        /* 帖子控制卡片特殊样式 */
+        .post-control .icon {
+            color: #2ed573;
+        }
+
+        .post-control .btn {
+            background: #2ed573;
+        }
+
+            .post-control .btn:hover {
+                background: #25c765;
+            }
+
+        /* 页脚 */
+        .footer {
+            text-align: center;
+            padding-top: 20px;
+            border-top: 1px solid #e9ecef;
+        }
+
+            .footer p {
+                font-size: 14px;
+                color: #6c757d;
+            }
+
+        /* 响应式设计 */
+        @media (max-width: 768px) {
+            .header {
+                padding: 30px 20px;
+            }
+
+                .header h1 {
+                    font-size: 26px;
+                }
+
+            .main-content {
+                padding: 30px 20px;
+            }
+
+            .control-panel {
+                grid-template-columns: 1fr;
+            }
+
+            .control-card {
+                padding: 25px;
+            }
+        }
+
+        /* 动画效果 */
+        @keyframes fadeInUp {
+            from {
+                opacity: 0;
+                transform: translateY(30px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .welcome-section {
+            animation: fadeInUp 0.6s ease-out;
+        }
+
+        .control-card:nth-child(1) {
+            animation: fadeInUp 0.8s ease-out;
+        }
+
+        .control-card:nth-child(2) {
+            animation: fadeInUp 1s ease-out;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>管理员控制面板</h1>
+            <div class="subtitle">论坛管理向导</div>
+        </div>
+
+        <div class="main-content">
+            <div class="welcome-section">
+                <h2>欢迎来到管理员页面！</h2>
+                <p>以下是控制向导，请选择您要管理的模块</p>
+            </div>
+
+            <div class="control-panel">
+                <div class="control-card user-control">
+                    <div class="icon">👥</div>
+                    <h3>用户管理</h3>
+                    <p>管理论坛用户账户，查看用户信息，处理用户权限和账户状态</p>
+                    <a href="用户控制.html" class="btn">前往用户控制界面</a>
+                </div>
+
+                <div class="control-card post-control">
+                    <div class="icon">📝</div>
+                    <h3>帖子管理</h3>
+                    <p>管理论坛帖子内容，审核发布的帖子，处理违规内容和评论</p>
+                    <a href="帖子控制.html" class="btn">前往帖子控制界面</a>
+                </div>
+            </div>
+
+            <div class="footer">
+                <p>请谨慎使用管理员权限，确保论坛环境的安全与和谐</p>
+            </div>
+        </div>
+    </div>
+</body>
+</html>

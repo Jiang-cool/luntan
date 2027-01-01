@@ -1,0 +1,291 @@
+﻿<!DOCTYPE html>
+<html lang="zh-cn" xmlns="http://www.w3.org/1999/xhtml">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>向导 - 我的论坛</title>
+    <style>
+        /* 全局样式 */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', 'Microsoft YaHei', sans-serif;
+        }
+
+        body {
+            background: linear-gradient(135deg, #0c0c0c 0%, #1a1a2e 50%, #16213e 100%);
+            color: #e0e0e0;
+            min-height: 100vh;
+            padding: 20px;
+            position: relative;
+            overflow-x: hidden;
+        }
+
+            /* 背景动画效果 */
+            body::before {
+                content: "";
+                position: fixed; /* 改为 fixed */
+                top: 0;
+                left: 0;
+                right: 0;
+                bottom: 0;
+                background: radial-gradient(circle at 20% 80%, rgba(120, 119, 198, 0.1) 0%, transparent 50%), radial-gradient(circle at 80% 20%, rgba(255, 119, 198, 0.1) 0%, transparent 50%), radial-gradient(circle at 40% 40%, rgba(120, 219, 255, 0.1) 0%, transparent 50%);
+                z-index: -1;
+            }
+
+        /* 容器样式 */
+        .container {
+            width: 90%;
+            max-width: 800px;
+            background: rgba(30, 30, 46, 0.8);
+            border-radius: 20px;
+            box-shadow: 0 15px 30px rgba(0, 0, 0, 0.5);
+            overflow: hidden;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            position: relative;
+            z-index: 1;
+            margin: 0 auto;
+            min-height: 600px;
+        }
+
+        /* 头部样式 */
+        .header {
+            background: linear-gradient(135deg, #0f3460 0%, #533483 100%);
+            color: white;
+            padding: 50px 40px;
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+        }
+
+            .header::before {
+                content: "";
+                position: absolute;
+                top: 0;
+                left: 0;
+                right: 0;
+                bottom: 0;
+                background: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100" opacity="0.1"><path fill="white" d="M20,20 L80,20 L80,80 L20,80 Z"/></svg>');
+            }
+
+            .header h1 {
+                font-size: 42px;
+                margin-bottom: 15px;
+                text-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
+                position: relative;
+                letter-spacing: 1px;
+            }
+
+            .header p {
+                font-size: 18px;
+                opacity: 0.9;
+                position: relative;
+                max-width: 500px;
+                margin: 0 auto;
+                line-height: 1.6;
+            }
+
+        /* 主要内容区域 */
+        .main-content {
+            padding: 50px 40px;
+            min-height: 400px; /* 确保内容区域有足够高度 */
+        }
+
+        /* 向导卡片样式 */
+        .guide-cards {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 25px;
+            margin-bottom: 40px;
+        }
+
+        .guide-card {
+            background: rgba(40, 40, 60, 0.7);
+            border-radius: 15px;
+            padding: 30px;
+            text-align: center;
+            transition: all 0.3s ease;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            position: relative;
+            overflow: hidden;
+        }
+
+            .guide-card::before {
+                content: "";
+                position: absolute;
+                top: 0;
+                left: 0;
+                right: 0;
+                height: 4px;
+                background: linear-gradient(90deg, #ff6b6b, #4ecdc4, #45b7d1, #96ceb4, #feca57);
+            }
+
+            .guide-card:hover {
+                transform: translateY(-10px);
+                box-shadow: 0 10px 25px rgba(0, 0, 0, 0.3);
+                background: rgba(50, 50, 70, 0.8);
+            }
+
+            .guide-card .icon {
+                font-size: 48px;
+                margin-bottom: 20px;
+                display: block;
+            }
+
+            .guide-card h3 {
+                font-size: 22px;
+                margin-bottom: 15px;
+                color: #e0e0e0;
+            }
+
+            .guide-card p {
+                font-size: 14px;
+                color: #b0b0b0;
+                line-height: 1.5;
+                margin-bottom: 20px;
+            }
+
+            .guide-card .btn {
+                display: inline-block;
+                background: linear-gradient(135deg, #533483 0%, #0f3460 100%);
+                color: white;
+                text-decoration: none;
+                padding: 12px 25px;
+                border-radius: 8px;
+                font-weight: 600;
+                transition: all 0.3s;
+                border: none;
+                cursor: pointer;
+                font-size: 14px;
+                width: 100%;
+            }
+
+                .guide-card .btn:hover {
+                    background: linear-gradient(135deg, #614392 0%, #1a3f6e 100%);
+                    transform: translateY(-2px);
+                    box-shadow: 0 5px 15px rgba(83, 52, 131, 0.4);
+                }
+
+        /* 页脚样式 */
+        .footer {
+            text-align: center;
+            padding-top: 30px;
+            border-top: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+            .footer p {
+                font-size: 14px;
+                color: #888;
+                margin-bottom: 10px;
+            }
+
+        .server-info {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            background: rgba(30, 30, 46, 0.8);
+            padding: 8px 15px;
+            border-radius: 20px;
+            font-size: 13px;
+            color: #6c757d;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        /* 响应式设计 */
+        @media (max-width: 768px) {
+            .header {
+                padding: 40px 20px;
+            }
+
+                .header h1 {
+                    font-size: 32px;
+                }
+
+            .main-content {
+                padding: 40px 20px;
+            }
+
+            .guide-cards {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* 动画效果 */
+        @keyframes fadeInUp {
+            from {
+                opacity: 0;
+                transform: translateY(30px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .header {
+            animation: fadeInUp 0.8s ease-out;
+        }
+
+        .guide-card:nth-child(1) {
+            animation: fadeInUp 1s ease-out;
+        }
+
+        .guide-card:nth-child(2) {
+            animation: fadeInUp 1.2s ease-out;
+        }
+
+        .guide-card:nth-child(3) {
+            animation: fadeInUp 1.4s ease-out;
+        }
+
+        .footer {
+            animation: fadeInUp 1.6s ease-out;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>使用向导</h1>
+            <p>欢迎来到我的论坛，请选择您的操作路径</p>
+        </div>
+
+        <div class="main-content">
+            <div class="guide-cards">
+                <div class="guide-card">
+                    <div class="icon">🔐</div>
+                    <h3>登录账户</h3>
+                    <p>已有账户？点击此处登录进入个人主页，开始您的论坛之旅</p>
+                    <a href="登录.html" class="btn">立即登录</a>
+                </div>
+
+                <div class="guide-card">
+                    <div class="icon">🚀</div>
+                    <h3>注册账户</h3>
+                    <p>新用户？点击此处注册新账户，加入我们的社区大家庭</p>
+                    <a href="注册.html" class="btn">立即注册</a>
+                </div>
+
+                <div class="guide-card">
+                    <div class="icon">ℹ️</div>
+                    <h3>关于我们</h3>
+                    <p>了解我们的社区理念、团队信息和联系方式</p>
+                    <a href="关于.html" class="btn">了解更多</a>
+                </div>
+            </div>
+
+            <div style="height: 100px;"></div>
+
+            <div class="footer">
+                <div class="server-info">
+                    <span>🖥️</span>
+                    <span>本页面由 PythonAnyWhere 提供服务器支持</span>
+                </div>
+            </div>
+        </div>
+    </div>
+</body>
+</html>

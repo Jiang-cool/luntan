@@ -3,6 +3,10 @@
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
+<link rel="manifest" href="/site.webmanifest">
     <title>帖子详情 - 我的论坛</title>
     <style>
         /* 全局样式 */
@@ -167,13 +171,41 @@
             }
 
             .post-content pre {
-                background: #2d3748;
-                color: #e2e8f0;
+                background: #f8f9fa;
+                color: #495057;
                 padding: 20px;
                 border-radius: 8px;
-                overflow-x: auto;
-                margin: 20px 0;
+                border: 1px solid #e9ecef;
+                margin: 0;
+                /* 关键：自动换行属性 */
+                white-space: pre-wrap; /* 保留换行和空格，但允许自动换行 */
+                word-wrap: break-word; /* 在单词内换行 */
+                overflow-wrap: break-word; /* 现代浏览器的换行属性 */
+                word-break: break-word; /* 更积极的换行策略 */
+                /* 滚动条设置 */
+                max-height: 500px;
+                overflow: auto;
+                line-height: 1.6;
             }
+                /* pre标签滚动条美化 */
+                .post-content pre::-webkit-scrollbar {
+                    width: 8px;
+                    height: 8px;
+                }
+
+                .post-content pre::-webkit-scrollbar-track {
+                    background: #f1f1f1;
+                    border-radius: 4px;
+                }
+
+                .post-content pre::-webkit-scrollbar-thumb {
+                    background: #c1c1c1;
+                    border-radius: 4px;
+                }
+
+                    .post-content pre::-webkit-scrollbar-thumb:hover {
+                        background: #a8a8a8;
+                    }
 
             .post-content img {
                 max-width: 100%;
@@ -286,6 +318,13 @@
             .post-content {
                 padding: 25px 20px;
             }
+
+                .post-content pre {
+                    padding: 15px;
+                    font-size: 14px;
+                    max-height: 400px;
+                    word-break: break-all; /* 移动端更积极的换行 */
+                }
 
             .action-buttons {
                 flex-direction: column;
@@ -427,19 +466,25 @@
             const post = document.getElementById('post');
 
             post.innerHTML = `
-                    <pre>
                     <div class="post-detail">
                         <div class="post-header">
-                            <div class="post-title">${postData.title}</div>
+                            <div class="post-title"></div>
                             <div class="post-meta">
-                                <span>👤 作者: ${postData.author_name}</span>
+                                <span>👤 作者: </span>
                                 <span>🕐 发布时间: ${formatTime(postData.created_at)}</span>
                             </div>
                         </div>
-                        <div class="post-content">${postData.content}</div>
+                        <div class="post-content"><pre></pre></div>
                     </div>
-                    </pre>
-                `;
+            `;
+            // 防止XSS攻击
+            const titleElement = post.querySelector('.post-title');
+            const authorElement = post.querySelector('.post-meta span:first-child');
+            const preElement = post.querySelector('pre');
+
+            titleElement.textContent = postData.title;
+            authorElement.textContent = `👤 作者: ${postData.author_name}`;
+            preElement.textContent = postData.content;
         }
     </script>
 </body>

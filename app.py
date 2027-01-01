@@ -1,6 +1,7 @@
-﻿from datetime import datetime, timezone, timedelta
+﻿from datetime import datetime, timedelta
 from flask import Flask, jsonify, request, send_from_directory
 from flask_cors import CORS
+from werkzeug.security import generate_password_hash, check_password_hash
 import sqlite3
 import os
 
@@ -8,19 +9,8 @@ app = Flask(__name__)
 CORS(app)
 DATABASE = 'database.db'
 
-# 静态文件服务 - 添加这些路由！
-@app.route('/')
-def serve_index():
-    return send_from_directory('.', '登录.html')
-
-@app.route('/<path:filename>')
-def serve_static(filename):
-    if filename.endswith('.html') or filename.endswith('.png'):
-        return send_from_directory('.', filename)
-    return '文件未找到', 404
-
 def get_db_connection():
-    """获取数据库连接"""
+    """获取 SQLite 数据库连接"""
     conn = sqlite3.connect(DATABASE)
     conn.row_factory = sqlite3.Row
     return conn
@@ -30,6 +20,7 @@ def init_db():
     conn = get_db_connection()
     cursor = conn.cursor()
     
+    # 创建用户表
     cursor.execute('''
         CREATE TABLE IF NOT EXISTS users (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -48,20 +39,63 @@ def init_db():
             FOREIGN KEY (author_id) REFERENCES users (id)
         )
     ''')
-    
+
+    # ↓↓↓ 新增：私聊消息表 ↓↓↓
+    cursor.execute('''
+        CREATE TABLE IF NOT EXISTS messages (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            sender_id INTEGER NOT NULL,
+            receiver_id INTEGER NOT NULL,
+            content TEXT NOT NULL,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY (sender_id) REFERENCES users (id),
+            FOREIGN KEY (receiver_id) REFERENCES users (id)
+        )
+    ''')
+    # ↑↑↑ 新增结束 ↑↑↑
+
     conn.commit()
+    
+    # 检查是否需要添加示例数据
+    cursor.execute('SELECT COUNT(*) FROM posts')
+    post_count = cursor.fetchone()[0]
+    
+    if post_count == 0:
+        
+        # 添加欢迎帖子
+        cursor.execute('''
+            INSERT INTO posts (title, content, author_id) 
+            VALUES (?, ?, ?)
+        ''', (
+            '欢迎来到论坛！', 
+            '这是一个欢迎帖子，欢迎大家一起交流！\n\n我是论坛的作者，这个论坛是我一手操办的。\n这里我就不多说了，愿大家使用快乐！\n如发现有问题或建议，可当面通知，亦可通过关于页面的电子邮箱向我发送邮件。\n\n愿大家常怀感恩之心，努力学习，报效祖国！\n\n作者致辞', 
+            1
+        ))
+        
+        conn.commit()
+        print("✅ 示例数据添加成功")
+    
     conn.close()
     print("✅ 数据库成功初始化")
+
+# 静态文件服务
+@app.route('/')
+def serve_index():
+    return send_from_directory('.', 'index.html')
+
+@app.route('/<path:filename>')
+def serve_static(filename):
+    if filename.endswith('.html') or filename.endswith('.png'):
+        return send_from_directory('.', filename)
+    return '文件未找到', 404
 
 # 注册接口
 @app.route('/app/register', methods=['POST'])
 def register():
     try:
-        # 接收前端发来的信息
         data = request.get_json()
         print(f'📨 收到注册请求: {data}')
         
-        # 验证必要字段
         if not data or 'name' not in data or 'password' not in data:
             return jsonify({'success': False, 'message': '用户名和密码不能为空'}), 400
         
@@ -79,15 +113,15 @@ def register():
             conn.close()
             return jsonify({'success': False, 'message': '用户名已存在'}), 400
 
+        # 对密码进行盐哈希处理
+        password = generate_password_hash(password)
         # 插入新用户
         cursor.execute('INSERT INTO users (name, password) VALUES (?, ?)', (name, password))
-        conn.commit()
         user_id = cursor.lastrowid
+        conn.commit()
         conn.close()
 
         print(f'✅ 用户 {name} 注册成功，用户ID: {user_id}')
-
-        # 返回成功响应（统一格式）
         return jsonify({
             'success': True, 
             'message': '注册成功', 
@@ -97,6 +131,34 @@ def register():
     except Exception as e:
         print(f'❌ 注册失败: {e}')
         return jsonify({'success': False, 'message': '注册失败'}), 500
+
+# 盐哈希后的密码验证接口
+@app.route('/app/verify-password', methods=['POST'])
+def verify_password():
+    try:
+        data = request.get_json()
+        password = data.get('password')
+        user_id = data.get('id')
+        if not password or not user_id:
+            return jsonify({'success': False, 'message': '用户ID和密码不能为空'}), 400
+
+        # 获取用户的哈希密码
+        conn = get_db_connection()
+        cursor = conn.cursor()
+        cursor.execute('SELECT password FROM users WHERE id = ?', (user_id,))
+        user = cursor.fetchone()
+        conn.close()
+        if user is None:
+            return jsonify({'success': False, 'message': '用户未找到'}), 404
+        hashed_password = user['password']
+        # 验证密码
+        if check_password_hash(hashed_password, password):
+            return jsonify({'success': True, 'message': '密码验证成功'}), 200
+        else:
+            return jsonify({'success': False, 'message': '密码不相同'}), 401
+    except Exception as e:
+        return jsonify({'success': False, 'message': '密码验证失败', 'error': str(e)}), 500
+        print(f'❌ 密码验证失败: {e}')
 
 # 获取所有用户接口
 @app.route('/app/users', methods=['GET'])
@@ -297,13 +359,231 @@ def get_post(post_id):
     except Exception as e:
         return jsonify({'success': False, 'error': str(e)}), 500
 
+# 删除用户接口
+@app.route('/app/users/<int:user_id>', methods=['DELETE'])
+def delete_user(user_id):
+    # 删除数据库中的用户数据并将其帖子一起删除
+    try:
+        conn = get_db_connection()
+        cursor = conn.cursor()
+        
+        # 删除用户的帖子
+        cursor.execute('DELETE FROM posts WHERE author_id = ?', (user_id,))
+        
+        # 删除用户
+        cursor.execute('DELETE FROM users WHERE id = ?', (user_id,))
+        
+        conn.commit()
+        conn.close()
+        
+        return jsonify({'success': True, 'message': '用户及其帖子已删除'}),200
+        
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)}), 500
+
+# 更改用户名接口
+@app.route('/app/users/name/<int:user_id>', methods=['PUT'])
+def update_username(user_id):
+    try:
+        data = request.get_json()
+        new_name = data.get('name')
+        
+        if not new_name:
+            return jsonify({'success': False, 'message': '新用户名不能为空'}), 400
+        
+        conn = get_db_connection()
+        cursor = conn.cursor()
+        
+        # 检查新用户名是否已存在
+        cursor.execute('SELECT id FROM users WHERE name = ?', (new_name,))
+        existing_user = cursor.fetchone()
+        if existing_user:
+            conn.close()
+            return jsonify({'success': False, 'message': '用户名已存在'}), 400
+        # 更新用户名
+        cursor.execute('UPDATE users SET name = ? WHERE id = ?', (new_name, user_id))
+        # 更新帖子的显示名
+        cursor.execute('UPDATE posts SET author_id = ? WHERE author_id = ?', (user_id, user_id))
+        conn.commit()
+        conn.close()
+        
+        return jsonify({'success': True, 'message': '用户名已更新'}), 200
+        
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)}), 500
+
+# 更改用户密码接口
+@app.route('/app/users/password/<int:user_id>', methods=['PUT'])
+def update_password(user_id):
+    try:
+        data = request.get_json()
+        new_password = data.get('password')
+        
+        if not new_password:
+            return jsonify({'success': False, 'message': '新密码不能为空'}), 400
+        
+        conn = get_db_connection()
+        cursor = conn.cursor()
+        
+        # 更新密码
+        cursor.execute('UPDATE users SET password = ? WHERE id = ?', (new_password, user_id))
+        conn.commit()
+        conn.close()
+        
+        return jsonify({'success': True, 'message': '密码已更新'}), 200
+        
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)}), 500
+
+# ========== 私聊功能接口（新增） ==========
+
+# 发送私聊消息
+@app.route('/app/messages', methods=['POST'])
+def send_message():
+    try:
+        data = request.get_json()
+        sender_id = data.get('sender_id')
+        receiver_id = data.get('receiver_id')
+        content = (data.get('content') or '').strip()
+
+        if not sender_id or not receiver_id or not content:
+            return jsonify({'success': False, 'message': '发送者、接收者和内容不能为空'}), 400
+
+        try:
+            sender_id = int(sender_id)
+            receiver_id = int(receiver_id)
+        except (TypeError, ValueError):
+            return jsonify({'success': False, 'message': '用户ID格式错误'}), 400
+
+        if sender_id == receiver_id:
+            return jsonify({'success': False, 'message': '不能给自己发送消息'}), 400
+
+        if len(content) > 2000:
+            return jsonify({'success': False, 'message': '消息内容不能超过2000字'}), 400
+
+        conn = get_db_connection()
+        cursor = conn.cursor()
+
+        # 校验两个用户都存在
+        cursor.execute('SELECT id FROM users WHERE id IN (?, ?)', (sender_id, receiver_id))
+        if len(cursor.fetchall()) != 2:
+            conn.close()
+            return jsonify({'success': False, 'message': '用户不存在'}), 404
+
+        cursor.execute('''
+            INSERT INTO messages (sender_id, receiver_id, content)
+            VALUES (?, ?, ?)
+        ''', (sender_id, receiver_id, content))
+        conn.commit()
+        message_id = cursor.lastrowid
+        conn.close()
+
+        print(f'✅ 用户 {sender_id} 向用户 {receiver_id} 发送消息成功，消息ID: {message_id}')
+        return jsonify({'success': True, 'message': '发送成功', 'message_id': message_id}), 201
+
+    except Exception as e:
+        print(f'❌ 发送私聊消息失败: {e}')
+        return jsonify({'success': False, 'message': '发送失败'}), 500
+
+
+# 获取两个用户之间的聊天记录
+@app.route('/app/messages/<int:user1>/<int:user2>', methods=['GET'])
+def get_messages(user1, user2):
+    try:
+        conn = get_db_connection()
+        cursor = conn.cursor()
+        cursor.execute('''
+            SELECT
+                messages.id,
+                messages.sender_id,
+                messages.receiver_id,
+                messages.content,
+                messages.created_at,
+                users.name as sender_name
+            FROM messages
+            JOIN users ON messages.sender_id = users.id
+            WHERE (messages.sender_id = ? AND messages.receiver_id = ?)
+               OR (messages.sender_id = ? AND messages.receiver_id = ?)
+            ORDER BY messages.created_at ASC
+        ''', (user1, user2, user2, user1))
+
+        rows = cursor.fetchall()
+        conn.close()
+
+        messages_list = []
+        for row in rows:
+            created_at = row['created_at']
+            formatted_time = created_at
+            if created_at:
+                try:
+                    if isinstance(created_at, str):
+                        dt = datetime.strptime(created_at, '%Y-%m-%d %H:%M:%S')
+                        formatted_time = (dt + timedelta(hours=8)).strftime('%Y-%m-%d %H:%M:%S')
+                    elif isinstance(created_at, datetime):
+                        formatted_time = (created_at + timedelta(hours=8)).strftime('%Y-%m-%d %H:%M:%S')
+                except Exception as time_error:
+                    print(f"时间转换错误: {time_error}")
+
+            messages_list.append({
+                'id': row['id'],
+                'sender_id': row['sender_id'],
+                'receiver_id': row['receiver_id'],
+                'sender_name': row['sender_name'],
+                'content': row['content'],
+                'created_at': formatted_time
+            })
+
+        return jsonify({'success': True, 'data': messages_list, 'count': len(messages_list)})
+
+    except Exception as e:
+        print(f'❌ 获取私聊消息失败: {e}')
+        return jsonify({'success': False, 'error': str(e)}), 500
+
+
+# 获取某个用户的会话列表（最近联系人）
+@app.route('/app/messages/conversations/<int:user_id>', methods=['GET'])
+def get_conversations(user_id):
+    try:
+        conn = get_db_connection()
+        cursor = conn.cursor()
+        cursor.execute('''
+            SELECT
+                CASE WHEN sender_id = ? THEN receiver_id ELSE sender_id END AS other_id,
+                MAX(created_at) AS last_time
+            FROM messages
+            WHERE sender_id = ? OR receiver_id = ?
+            GROUP BY other_id
+            ORDER BY last_time DESC
+        ''', (user_id, user_id, user_id))
+
+        rows = cursor.fetchall()
+        conversations = []
+        for row in rows:
+            cursor.execute('SELECT name FROM users WHERE id = ?', (row['other_id'],))
+            user = cursor.fetchone()
+            if user:
+                conversations.append({
+                    'user_id': row['other_id'],
+                    'user_name': user['name'],
+                    'last_time': row['last_time']
+                })
+
+        conn.close()
+        return jsonify({'success': True, 'data': conversations, 'count': len(conversations)})
+
+    except Exception as e:
+        print(f'❌ 获取会话列表失败: {e}')
+        return jsonify({'success': False, 'error': str(e)}), 500
+
+# ========== 私聊功能接口结束 ==========
+
 # 添加启动代码
 if __name__ == '__main__':
     # 初始化数据库
     init_db()
     
     # 配置端口
-    port = int(os.environ.get('PORT', 50000))
+    port = int(os.environ.get('PORT', 5000))
     
     print(f"🚀 服务器启动在: http://0.0.0.0:{port}")
     print("🔗 可用接口:")

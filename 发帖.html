@@ -3,6 +3,10 @@
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
+<link rel="manifest" href="/site.webmanifest">
     <title>发表新帖子 - 我的论坛</title>
     <style>
         /* 全局样式 */
@@ -322,7 +326,7 @@
                 </div>
 
                 <div class="button-group">
-                    <button class="btn btn-primary" onclick="submitPost()">发布帖子</button>
+                    <button class="btn btn-primary" id="submit" onclick="submitPost()">发布帖子</button>
                     <button class="btn btn-secondary" onclick="location.href='主页.html'">返回主页</button>
                 </div>
             </div>
@@ -387,6 +391,7 @@
 
         // 提交帖子
         async function submitPost() {
+            const btn = document.getElementById('submit');
             const title = document.getElementById('title').value.trim();
             const content = document.getElementById('content').value.trim();
             const id = localStorage.getItem('id');
@@ -404,6 +409,8 @@
 
             try {
                 showMessage('⏳ 正在发布帖子...', 'loading');
+                btn.disabled = true;
+                btn.innerHTML = '发布中...';
                 const response = await fetch(`${API_BASE_URL}/app/posts`, {
                     method: 'POST',
                     headers: {
@@ -426,10 +433,14 @@
 
                 } else {
                     showMessage(`❌ 发布失败: ${result.message}`, 'error');
+                    btn.disabled = false;
+                    btn.innerHTML = '发布帖子';
                 }
             } catch (e) {
                 console.error('发布帖子错误:', e);
                 showMessage('❌ 网络错误，请检查后端服务', 'error');
+                btn.disabled = false;
+                btn.innerHTML = '发布帖子';
             }
         }
 

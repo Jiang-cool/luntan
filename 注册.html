@@ -3,6 +3,10 @@
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
+<link rel="manifest" href="/site.webmanifest">
     <title>主页注册首页</title>
     <style>
         /* 全局样式 */
@@ -146,6 +150,14 @@
         
         .btn-secondary:hover {
             background: #e0e0e0;
+        }
+
+        /* 禁用状态样式 */
+        .btn-primary:disabled {
+            opacity: 0.65;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
         }
         
         .btn-link {
@@ -310,19 +322,18 @@
             const name = document.getElementById('username').value.trim();
             const pw = document.getElementById('userpassword').value.trim();
             const message = document.getElementById('message');
+            const submitBtn = document.querySelector('button[onclick="tijiao()"]');
             
             if (!name || !pw) {
                 message.innerHTML = '❌ 用户名和密码都不能为空！';
                 message.className = 'message-error';
-                return
-            }
-
-            const userData = {
-                name: name,
-                password: pw
+                return;
             }
 
             try {
+                // 禁用提交按钮
+                if (submitBtn) { submitBtn.disabled = true; }
+
                 // 显示加载状态
                 message.innerHTML = '⏳ 正在注册，请稍候...';
                 message.className = 'message-info';
@@ -333,7 +344,7 @@
                     headers: {
                         'Content-Type': 'application/json',
                     },
-                    body: JSON.stringify(userData)
+                    body: JSON.stringify({ name: name, password: pw })
                 });
 
                 // 解析响应结果
@@ -348,22 +359,20 @@
                     console.log('用户ID:', result.user_id);
 
                     // 3秒后跳转到登录页面
-                    setTimeout(() => {
-                        window.location.href = '登录.html';
-                    }, 3000);
-
+                    setTimeout(() => { window.location.href = '登录.html'; }, 3000);
+                    return;
                 } else {
                     message.innerHTML = `❌ 注册失败: ${result.message}`;
                     message.className = 'message-error';
+                    // 重新启用按钮以便用户重试
+                    if (submitBtn) { submitBtn.disabled = false; }
                 }
 
             } catch (error) {
-                // 处理网络错误
                 console.error('注册错误:', error);
                 message.innerHTML = '❌ 连接后端服务失败！';
                 message.className = 'message-error';
 
-                // 显示详细错误信息
                 const errorDetails = `
                     <div style="margin-top: 10px; font-size: 12px; color: #666;">
                         错误详情: ${error.message}<br>
@@ -374,6 +383,8 @@
                     </div>
                 `;
                 message.innerHTML += errorDetails;
+
+                if (submitBtn) { submitBtn.disabled = false; }
             }
         }
     </script>
