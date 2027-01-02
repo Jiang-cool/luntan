@@ -410,8 +410,6 @@
             const btn = document.getElementById('submit');
             const title = document.getElementById('title').value.trim();
             const content = document.getElementById('content').value.trim();
-            const id = localStorage.getItem('id');
-
             // 验证输入
             if (!title || !content) {
                 showMessage('❌ 请输入完整的帖子标题和内容', 'error');
@@ -434,8 +432,7 @@
                     },
                     body: JSON.stringify({
                         title: title,
-                        content: content,
-                        author_id: parseInt(id)
+                        content: content
                     })
                 });
                 const result = await response.json();
