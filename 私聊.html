@@ -278,7 +278,7 @@
     <script language="javascript" type="text/javascript">
         const API_BASE_URL = window.location.origin;
 
-        const myId = getParamInt('id1');      // 当前用户
+        let myId = null;
         const otherId = getParamInt('id2');   // 对方用户
 
         let lastMessageCount = -1;
@@ -296,9 +296,22 @@
         async function init() {
             const area = document.getElementById('chatArea');
 
-            if (!myId || !otherId) {
-                area.innerHTML = '<div class="error-state">❌ 缺少用户参数，无法加载私聊<br>请从「私聊向导」重新进入</div>';
+            if (!otherId) {
+                area.innerHTML = '<div class="error-state">❌ 缺少聊天对象参数，请从「私聊向导」重新进入</div>';
                 disableInput(true);
+                return;
+            }
+
+            try {
+                const meResponse = await fetch(`${API_BASE_URL}/app/me`);
+                if (!meResponse.ok) {
+                    location.href = '登录.html';
+                    return;
+                }
+                const me = await meResponse.json();
+                myId = me.data.id;
+            } catch (error) {
+                location.href = '登录.html';
                 return;
             }
 
@@ -444,7 +457,6 @@
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
-                        sender_id: myId,
                         receiver_id: otherId,
                         content: content
                     })

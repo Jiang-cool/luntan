@@ -275,127 +275,43 @@
         const API_BASE_URL = window.location.origin;
 
         async function tijiao() {
-            const btn = document.getElementById('submit');
             const name = document.getElementById('username').value.trim();
-            const pw = document.getElementById('userpassword').value.trim();
+            const pw = document.getElementById('userpassword').value;
             const message = document.getElementById('message');
-
-            // 验证输入
             if (!name || !pw) {
-                message.innerHTML = '❌ 用户名和密码都不能为空！';
+                message.textContent = '请输入用户名和密码。';
                 message.className = 'message-error';
                 return;
             }
-
             try {
-                // 显示状态
-                btn.disabled = true;
-                btn.innerHTML = '提交中...';
-                message.innerHTML = '⏳ 正在登录，请稍候...';
+                message.textContent = '正在登录...';
                 message.className = 'message-info';
-
-                // 获取所有用户信息
-                const response = await fetch(`${API_BASE_URL}/app/users`);
+                const response = await fetch(`${API_BASE_URL}/app/login`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ name: name, password: pw })
+                });
                 const result = await response.json();
-
-                // 检查是否获取成功
-                if (!result.success) {
-                    btn.disabled = false;
-                    btn.innerHTML = '提交';
-                    message.innerHTML = '❌ 获取用户信息失败';
+                if (!response.ok || !result.success) {
+                    message.textContent = result.message || '用户名或密码错误';
                     message.className = 'message-error';
                     return;
                 }
-
-                // 寻找匹配的用户
-                const users = result.data;
-                const foundUser = users.find(user => user.name === name);
-
-                // 处理结果
-                if (foundUser) {
-                    btn.disabled = true;
-                    btn.innerHTML = '提交中...';
-                    // 发送到后端验证密码
-                    const response = await fetch(`${API_BASE_URL}/app/verify-password`, {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ id: foundUser.id, password: pw })
-                    });
-                    const result = await response.json();
-                    if (result.success) {
-                        message.innerHTML = '✅ 登录成功！正在跳转到论坛...';
-                        message.className = 'message-success';
-                        console.log('登录成功，用户信息：', foundUser);
-                        localStorage.setItem('username', name);
-                        localStorage.setItem('id', foundUser.id);
-
-                        // 跳转
-                        setTimeout(() => { location.href = '主页.html'; }, 3000);
-                    }
-                    else if (result.message = "密码不相同") {
-                        btn.disabled = false;
-                        btn.innerHTML = '提交';
-                        message.innerHTML = '❌ 密码错误';
-                        message.className = 'message-error';
-                    }
-                    else {
-                        btn.disabled = false;
-                        btn.innerHTML = '提交';
-                        console.error('登录错误:', result.error);
-                        message.innerHTML = '❌ 连接后端服务失败！';
-                        message.className = 'message-error';
-
-                        const errorDetails = `
-            <div style="margin-top: 10px; font-size: 12px; color: #666;">
-                错误详情: ${result.error}<br>
-                请确保: <br>
-                1. Python后端服务已启动<br>
-                2. 访问地址: ${API_BASE_URL}<br>
-                3. 运行命令: python app.py
-            </div>
-        `;
-                        message.innerHTML += errorDetails;
-                    }
-                }
-                else {
-                    message.innerHTML = '❌ 用户名或密码错误';
-                    message.className = 'message-error';
-                }
-            }
-            catch (error) {
-                console.error('登录错误:', error);
-                message.innerHTML = '❌ 连接后端服务失败！';
+                message.textContent = '登录成功，正在跳转...';
+                message.className = 'message-success';
+                setTimeout(() => { location.href = '主页.html'; }, 800);
+            } catch (error) {
+                console.error('登录失败:', error);
+                message.textContent = '无法连接服务器，请稍后重试。';
                 message.className = 'message-error';
-
-                const errorDetails = `
-                <div style="margin-top: 10px; font-size: 12px; color: #666;">
-                    错误详情: ${error.message}<br>
-                    请确保: <br>
-                    1. Python后端服务已启动<br>
-                    2. 访问地址: ${API_BASE_URL}<br>
-                    3. 运行命令: python app.py
-                </div>
-            `;
-                message.innerHTML += errorDetails;
             }
         }
 
         function xinxi() {
-            const name = document.getElementById('username').value.trim();
-            const pw = document.getElementById('userpassword').value.trim();
-            const message = document.getElementById('message');
-            if (name == 'Administrator' && pw == 'admin') {
-                message.innerHTML = '✅ 登录管理员账户成功！正在跳转到管理页面...';
-                message.className = 'message-success';
-                // 跳转
-                setTimeout(() => { window.open("管理员向导.html", "_blank"); }, 3000);
-            }
-            else {
-                message.innerHTML = '❌ 您不是管理员账户，不能查看管理页面';
-                message.className = 'message-error';
-            }
+            location.href = '管理员向导.html';
         }
-    </script>
+
+        </script>
 </head>
 <body>
     <div class="container">

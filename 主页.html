@@ -314,16 +314,34 @@
         });
 
         // 加载用户信息
-        function loadUser() {
-            const username = localStorage.getItem('username');
+        async function loadUser() {
             const div = document.getElementById('user');
-
-            if (username) {
-                div.innerHTML = `👤 <a href="个人主页登录.html">${username}</a> | <a href="登录.html">退出</a>`;
-            } else {
+            try {
+                const response = await fetch(`${API_BASE_URL}/app/me`);
+                if (!response.ok) {
+                    location.href = '登录.html';
+                    return;
+                }
+                const result = await response.json();
+                if (!result.success) {
+                    location.href = '登录.html';
+                    return;
+                }
+                div.textContent = '👤 ' + result.data.name + ' | ';
+                const logoutLink = document.createElement('a');
+                logoutLink.href = '#';
+                logoutLink.textContent = '退出';
+                logoutLink.addEventListener('click', logout);
+                div.appendChild(logoutLink);
+            } catch (error) {
                 location.href = '登录.html';
-                return;
             }
+        }
+
+        async function logout(event) {
+            if (event) event.preventDefault();
+            await fetch(`${API_BASE_URL}/app/logout`, { method: 'POST' });
+            location.href = '登录.html';
         }
 
         // 加载帖子
