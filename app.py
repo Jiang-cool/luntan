@@ -210,6 +210,8 @@ def current_user():
 
 @app.route('/app/logout', methods=['POST'])
 def logout():
+    if not app.secret_key:
+        return jsonify({'success': False, 'message': '服务器尚未配置 FLASK_SECRET_KEY'}), 503
     session.clear()
     return jsonify({'success': True, 'message': '已退出登录'})
 
