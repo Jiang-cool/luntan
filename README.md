@@ -87,25 +87,39 @@
 
 本项目目前使用 Flask WSGI 应用方式部署时，应在 PythonAnywhere 的 **Web** 页面配置 WSGI 文件，并确保 WSGI 文件在导入 Flask 应用之前设置环境变量。
 
-管理员接口使用的环境变量名称为：
+用户登录会话和管理员接口分别需要以下环境变量：
 
 ```text
+FLASK_SECRET_KEY
 ADMIN_API_KEY
 ```
+
+`FLASK_SECRET_KEY` 用于签名用户登录会话 Cookie，必须是随机且保密的字符串。
 
 在 WSGI 配置文件中设置（将占位文字替换为你自己生成的随机 ASCII 密钥）：
 
 ```python
 import os
-os.environ["ADMIN_API_KEY"] = "请替换为你自己的随机密钥"
+os.environ["FLASK_SECRET_KEY"] = "请替换为你自己生成的随机会话密钥"
+os.environ["ADMIN_API_KEY"] = "请替换为你自己的随机管理员密钥"
 
 # 保留 PythonAnywhere 原有的路径设置等配置，
 # 并确保以上环境变量设置发生在导入 app 之前。
 ```
 
-保存 WSGI 文件后，在 PythonAnywhere 的 **Web** 页面点击 **Reload**。然后在论坛的管理员向导页面输入同一密钥并保存。不要把真实密钥提交到 GitHub，也不要将密钥发送给他人。
+保存 WSGI 文件后，在 PythonAnywhere 的 **Web** 页面点击 **Reload**。然后在论坛的管理员向导页面输入 `ADMIN_API_KEY` 对应的密钥并保存。不要把真实密钥提交到 GitHub，也不要将密钥发送给他人。可在 Windows 命令提示符中用 `python -c "import secrets; print(secrets.token_urlsafe(48))"` 生成随机密钥；两项环境变量应分别生成不同的值。
 
 > 管理员密钥目前只用于保护部分管理 API，并不等同于完整的管理员账号登录或角色权限系统。若密钥未配置，受保护的管理接口会拒绝执行操作。
+
+
+
+### 登录会话配置
+
+当前登录使用 Flask 签名会话 Cookie：Cookie 设置为 `HttpOnly`、`SameSite=Lax`，生产环境默认启用 `Secure`，有效期为 12 小时。部署前必须设置 `FLASK_SECRET_KEY`，否则登录接口会返回配置错误。不要沿用示例占位文字。
+
+本地通过 HTTP 测试时，可在当前命令提示符窗口设置 `FLASK_COOKIE_SECURE=false`；PythonAnywhere 的 HTTPS 生产环境不要设置为 `false`。
+
+当前版本已移除旧的 `/app/verify-password` 登录方式。发帖和私聊发送/读取接口要求有效登录会话；私聊读取只允许会话用户本人参与的对话。
 
 ### 数据库注意事项
 
@@ -122,16 +136,18 @@ os.environ["ADMIN_API_KEY"] = "请替换为你自己的随机密钥"
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
 | POST | `/app/register` | 注册用户；请求包含用户名和密码 |
-| POST | `/app/verify-password` | 验证指定用户的密码 |
+| POST | `/app/login` | 使用用户名和密码登录并建立会话 |
+| GET | `/app/me` | 获取当前登录用户信息（需要会话） |
+| POST | `/app/logout` | 退出登录并清除会话 |
 | GET | `/app/users` | 获取用户公开信息列表 |
 | GET | `/app/health` | 后端健康检查 |
-| POST | `/app/posts` | 发布帖子 |
+| POST | `/app/posts` | 发布帖子（需要登录，会话决定作者身份） |
 | GET | `/app/posts` | 获取帖子列表 |
 | GET | `/app/posts/<post_id>` | 获取指定帖子详情 |
 | DELETE | `/app/users/<user_id>` | 删除用户（需要管理员密钥） |
 | PUT | `/app/users/name/<user_id>` | 修改用户名（需要管理员密钥） |
 | PUT | `/app/users/password/<user_id>` | 重置用户密码（需要管理员密钥） |
-| POST | `/app/messages` | 发送私聊消息 |
+| POST | `/app/messages` | 发送私聊消息（需要登录，会话决定发送者身份） |
 | GET | `/app/messages/<user1>/<user2>` | 获取两个用户之间的消息 |
 | GET | `/app/messages/conversations/<user_id>` | 获取指定用户的会话列表 |
 
