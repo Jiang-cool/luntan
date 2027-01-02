@@ -69,13 +69,23 @@
    pip install -r requirements.txt
    ```
 
-4. 启动 Flask 应用：
+4. 在当前命令提示符窗口设置本地会话密钥（先生成随机值，再将生成的值粘贴到命令中）：
+
+   ```bash
+   python -c "import secrets; print(secrets.token_urlsafe(48))"
+   set FLASK_SECRET_KEY=将这里替换为刚生成的随机值
+   set FLASK_COOKIE_SECURE=false
+   ```
+
+   `FLASK_COOKIE_SECURE=false` 仅用于本地 HTTP 测试；生产环境必须使用 HTTPS 并保持默认安全设置。
+
+5. 启动 Flask 应用：
 
    ```bash
    python app.py
    ```
 
-5. 根据终端输出的端口，在浏览器打开本地地址。当前代码默认使用端口 `50000`，通常为：
+6. 根据终端输出的端口，在浏览器打开本地地址。当前代码默认使用端口 `5000`，通常为：
 
    ```text
    http://127.0.0.1:50000/
