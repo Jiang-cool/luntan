@@ -1,5 +1,5 @@
 ﻿from datetime import datetime, timedelta
-from flask import Flask, jsonify, request, send_from_directory
+from flask import Flask, jsonify, request, send_from_directory, session
 from flask_cors import CORS
 from werkzeug.security import generate_password_hash, check_password_hash
 from functools import wraps
@@ -8,6 +8,8 @@ import sqlite3
 import os
 
 app = Flask(__name__)
+app.secret_key = os.environ.get('FLASK_SECRET_KEY')
+app.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SECURE=True, SESSION_COOKIE_SAMESITE='Lax', PERMANENT_SESSION_LIFETIME=timedelta(hours=12))
 CORS(app)
 DATABASE = 'database.db'
 ADMIN_API_KEY = os.environ.get('ADMIN_API_KEY', '')
@@ -24,6 +26,29 @@ def admin_required(view):
             return jsonify({'success': False, 'message': '无权执行此操作'}), 401
         return view(*args, **kwargs)
     return wrapped
+
+def login_required(view):
+    """Require an authenticated user identified by the signed session cookie."""
+    @wraps(view)
+    def wrapped(*args, **kwargs):
+        user_id = session.get('user_id')
+        if not user_id:
+            return jsonify({'success': False, 'message': '请先登录'}), 401
+        conn = get_db_connection()
+        try:
+            user = conn.execute('SELECT id FROM users WHERE id = ?', (user_id,)).fetchone()
+        finally:
+            conn.close()
+        if user is None:
+            session.clear()
+            return jsonify({'success': False, 'message': '登录状态已失效，请重新登录'}), 401
+        return view(*args, **kwargs)
+    return wrapped
+
+
+def session_user_id():
+    return session.get('user_id')
+
 
 def get_db_connection():
     """获取 SQLite 数据库连接"""
@@ -150,32 +175,44 @@ def register():
         return jsonify({'success': False, 'message': '注册失败'}), 500
 
 # 盐哈希后的密码验证接口
-@app.route('/app/verify-password', methods=['POST'])
-def verify_password():
+@app.route('/app/login', methods=['POST'])
+def login():
+    if not app.secret_key:
+        return jsonify({'success': False, 'message': '服务器尚未配置 FLASK_SECRET_KEY'}), 503
+    data = request.get_json(silent=True) or {}
+    name = data.get('name')
+    password = data.get('password')
+    if not isinstance(name, str) or not name.strip() or not isinstance(password, str) or not password:
+        return jsonify({'success': False, 'message': '用户名和密码不能为空'}), 400
+    conn = get_db_connection()
     try:
-        data = request.get_json(silent=True) or {}
-        password = data.get('password')
-        user_id = data.get('id')
-        if not password or not user_id:
-            return jsonify({'success': False, 'message': '用户ID和密码不能为空'}), 400
-
-        # 获取用户的哈希密码
-        conn = get_db_connection()
-        cursor = conn.cursor()
-        cursor.execute('SELECT password FROM users WHERE id = ?', (user_id,))
-        user = cursor.fetchone()
+        user = conn.execute('SELECT id, name, password FROM users WHERE name = ?', (name.strip(),)).fetchone()
+    finally:
         conn.close()
-        if user is None:
-            return jsonify({'success': False, 'message': '用户未找到'}), 404
-        hashed_password = user['password']
-        # 验证密码
-        if check_password_hash(hashed_password, password):
-            return jsonify({'success': True, 'message': '密码验证成功'}), 200
-        else:
-            return jsonify({'success': False, 'message': '密码不相同'}), 401
-    except Exception as e:
-        app.logger.exception('密码验证失败')
-        return jsonify({'success': False, 'message': '密码验证失败'}), 500
+    if user is None or not check_password_hash(user['password'], password):
+        return jsonify({'success': False, 'message': '用户名或密码错误'}), 401
+    session.clear()
+    session['user_id'] = user['id']
+    session.permanent = True
+    return jsonify({'success': True, 'message': '登录成功', 'user': {'id': user['id'], 'name': user['name']}}), 200
+
+
+@app.route('/app/me', methods=['GET'])
+@login_required
+def current_user():
+    conn = get_db_connection()
+    try:
+        user = conn.execute('SELECT id, name FROM users WHERE id = ?', (session_user_id(),)).fetchone()
+    finally:
+        conn.close()
+    return jsonify({'success': True, 'data': {'id': user['id'], 'name': user['name']}})
+
+
+@app.route('/app/logout', methods=['POST'])
+def logout():
+    session.clear()
+    return jsonify({'success': True, 'message': '已退出登录'})
+
 
 # 获取所有用户接口
 @app.route('/app/users', methods=['GET'])
@@ -201,27 +238,25 @@ def health_check():
 
 # 发布帖子接口
 @app.route('/app/posts', methods=['POST'])
+@login_required
 def create_post():
+    data = request.get_json(silent=True) or {}
+    title = data.get('title')
+    content = data.get('content')
+    if not isinstance(title, str) or not title.strip() or len(title) > 100:
+        return jsonify({'success': False, 'message': '标题不能为空且不能超过100个字符'}), 400
+    if not isinstance(content, str) or not content.strip():
+        return jsonify({'success': False, 'message': '帖子内容不能为空'}), 400
+    author_id = session_user_id()
+    conn = get_db_connection()
     try:
-        data = request.get_json()
-        print(f'📨 收到发帖请求: {data}')
-
-        # 插入新帖子
-        conn = get_db_connection()
-        cursor = conn.cursor()
-        cursor.execute('''
-        INSERT INTO posts (title, content, author_id)
-            VALUES (?, ?, ?)
-        ''', (data['title'], data['content'], data['author_id']))
+        cursor = conn.execute('INSERT INTO posts (title, content, author_id) VALUES (?, ?, ?)', (title.strip(), content.strip(), author_id))
         conn.commit()
         post_id = cursor.lastrowid
+    finally:
         conn.close()
-        author_id = data['author_id']
-        print(f'✅ 用户 {author_id} 帖子发布成功，帖子ID: {post_id}')
-        return jsonify({'success': True, 'message': '帖子发布成功', 'post_id': post_id}), 201
-    except Exception as e:
-        print(f'❌ 帖子发布失败: {e}')
-        return jsonify({'success': False, 'message': '帖子发布失败'}), 500
+    return jsonify({'success': True, 'message': '帖子发布成功', 'post_id': post_id}), 201
+
 
 # 获取帖子列表接口
 @app.route('/app/posts')
@@ -453,56 +488,42 @@ def update_password(user_id):
 
 # 发送私聊消息
 @app.route('/app/messages', methods=['POST'])
+@login_required
 def send_message():
+    data = request.get_json(silent=True) or {}
+    receiver_id = data.get('receiver_id')
+    content = data.get('content')
+    if not receiver_id or not isinstance(content, str) or not content.strip():
+        return jsonify({'success': False, 'message': '接收者和消息内容不能为空'}), 400
     try:
-        data = request.get_json()
-        sender_id = data.get('sender_id')
-        receiver_id = data.get('receiver_id')
-        content = (data.get('content') or '').strip()
-
-        if not sender_id or not receiver_id or not content:
-            return jsonify({'success': False, 'message': '发送者、接收者和内容不能为空'}), 400
-
-        try:
-            sender_id = int(sender_id)
-            receiver_id = int(receiver_id)
-        except (TypeError, ValueError):
-            return jsonify({'success': False, 'message': '用户ID格式错误'}), 400
-
-        if sender_id == receiver_id:
-            return jsonify({'success': False, 'message': '不能给自己发送消息'}), 400
-
-        if len(content) > 2000:
-            return jsonify({'success': False, 'message': '消息内容不能超过2000字'}), 400
-
-        conn = get_db_connection()
-        cursor = conn.cursor()
-
-        # 校验两个用户都存在
-        cursor.execute('SELECT id FROM users WHERE id IN (?, ?)', (sender_id, receiver_id))
-        if len(cursor.fetchall()) != 2:
-            conn.close()
-            return jsonify({'success': False, 'message': '用户不存在'}), 404
-
-        cursor.execute('''
-            INSERT INTO messages (sender_id, receiver_id, content)
-            VALUES (?, ?, ?)
-        ''', (sender_id, receiver_id, content))
+        receiver_id = int(receiver_id)
+    except (TypeError, ValueError):
+        return jsonify({'success': False, 'message': '接收者ID格式错误'}), 400
+    sender_id = session_user_id()
+    if sender_id == receiver_id:
+        return jsonify({'success': False, 'message': '不能给自己发送消息'}), 400
+    content = content.strip()
+    if len(content) > 2000:
+        return jsonify({'success': False, 'message': '消息内容不能超过2000字'}), 400
+    conn = get_db_connection()
+    try:
+        receiver = conn.execute('SELECT id FROM users WHERE id = ?', (receiver_id,)).fetchone()
+        if receiver is None:
+            return jsonify({'success': False, 'message': '接收用户不存在'}), 404
+        cursor = conn.execute('INSERT INTO messages (sender_id, receiver_id, content) VALUES (?, ?, ?)', (sender_id, receiver_id, content))
         conn.commit()
         message_id = cursor.lastrowid
+    finally:
         conn.close()
-
-        print(f'✅ 用户 {sender_id} 向用户 {receiver_id} 发送消息成功，消息ID: {message_id}')
-        return jsonify({'success': True, 'message': '发送成功', 'message_id': message_id}), 201
-
-    except Exception as e:
-        print(f'❌ 发送私聊消息失败: {e}')
-        return jsonify({'success': False, 'message': '发送失败'}), 500
+    return jsonify({'success': True, 'message': '发送成功', 'message_id': message_id}), 201
 
 
 # 获取两个用户之间的聊天记录
 @app.route('/app/messages/<int:user1>/<int:user2>', methods=['GET'])
+@login_required
 def get_messages(user1, user2):
+    if session_user_id() not in (user1, user2):
+        return jsonify({'success': False, 'message': '无权查看此聊天记录'}), 403
     try:
         conn = get_db_connection()
         cursor = conn.cursor()
@@ -556,7 +577,10 @@ def get_messages(user1, user2):
 
 # 获取某个用户的会话列表（最近联系人）
 @app.route('/app/messages/conversations/<int:user_id>', methods=['GET'])
+@login_required
 def get_conversations(user_id):
+    if user_id != session_user_id():
+        return jsonify({'success': False, 'message': '无权查看此会话列表'}), 403
     try:
         conn = get_db_connection()
         cursor = conn.cursor()
